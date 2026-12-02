@@ -70,6 +70,45 @@ function! ZF_FormaterJson()
     normal! gg=G
 endfunction
 
+function! s:jsonDecodeDeep(item)
+    if type(a:item) == type({})
+        for key in keys(a:item)
+            let a:item[key] = s:jsonDecodeDeep(a:item[key])
+        endfor
+    elseif type(a:item) == type([])
+        let i = 0
+        while i < len(a:item)
+            let a:item[i] = s:jsonDecodeDeep(a:item[i])
+            let i = i + 1
+        endwhile
+    elseif type(a:item) == type('')
+                \ && !empty(a:item)
+                \ && (a:item[0] == '[' || a:item[0] == '{')
+        try
+            silent! let tmp = json_decode(a:item)
+            if !empty(tmp)
+                return s:jsonDecodeDeep(tmp)
+            endif
+        catch
+        endtry
+    endif
+    return a:item
+endfunction
+function! ZF_FormaterJsonDeep()
+    if !exists('*json_decode')
+        echo 'json_decode not available'
+        return
+    endif
+    let dict = s:jsonDecodeDeep(join(getline(1, '$'), "\n"))
+    normal! ggdG
+    call setline(1, json_encode(dict))
+    set filetype=json
+    setlocal softtabstop=2
+    setlocal tabstop=2
+    setlocal shiftwidth=2
+    call ZF_FormaterAuto()
+endfunction
+
 " format markdown
 " use pandoc to convert, well formated, but need pandoc installed and in PATH
 function! ZF_FormaterMarkdownToHtml()
@@ -253,6 +292,7 @@ function! ZF_Formater()
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'xml (plain regexp replace)', 'command':'call ZF_FormaterXml()'})
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'html (plain regexp replace)', 'command':'call ZF_FormaterHtml()'})
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'json (plain regexp replace)', 'command':'call ZF_FormaterJson()'})
+    call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'json (deep decode)', 'command':'call ZF_FormaterJsonDeep()'})
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'markdown to html', 'command':'call ZF_FormaterMarkdownToHtml()'})
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'markdown to html file', 'command':'call ZF_FormaterMarkdownToHtmlFile()'})
     call ZF_VimCmdMenuAdd({'showKeyHint':1, 'text':'markdown insert TOC', 'command':'call ZF_FormaterMarkdownInsertTocStyle()'})
